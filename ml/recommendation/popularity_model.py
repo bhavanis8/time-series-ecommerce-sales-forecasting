@@ -1,6 +1,10 @@
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 
-from config import PROCESSED_DATA_PATH
+from ml.config import PROCESSED_DATA_PATH
 
 
 def get_popular_products(top_n=10):
