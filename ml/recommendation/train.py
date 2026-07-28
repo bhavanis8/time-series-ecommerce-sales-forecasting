@@ -1,31 +1,39 @@
-import logging
-import sys
+import joblib
+
+from ml.config import (
+    MODEL_PATH,
+    RECOMMENDATION_MODEL_PATH,
+)
+from ml.recommendation.recommendation_engine import (
+    RecommendationEngine,
+)
 
 
-def setup_logger() -> logging.Logger:
+def train() -> None:
     """
-    Configure and return the project logger.
+    Train and save the recommendation engine.
     """
 
-    logger = logging.getLogger("ecommerce_logger")
-
-    if logger.hasHandlers():
-        return logger
-
-    logger.setLevel(logging.INFO)
-
-    formatter = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(message)s"
+    MODEL_PATH.mkdir(
+        parents=True,
+        exist_ok=True,
     )
 
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setFormatter(formatter)
+    engine = RecommendationEngine()
 
-    logger.addHandler(console_handler)
+    engine.train()
 
-    logger.propagate = False
+    joblib.dump(
+        engine,
+        RECOMMENDATION_MODEL_PATH,
+    )
 
-    return logger
+    print("\nRecommendation model saved successfully!")
+
+    print(
+        f"Location: {RECOMMENDATION_MODEL_PATH}"
+    )
 
 
-logger = setup_logger()
+if __name__ == "__main__":
+    train()
