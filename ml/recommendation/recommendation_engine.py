@@ -7,7 +7,6 @@ from backend.logger import logger
 from ml.config import PROCESSED_DATA_PATH
 from ml.recommendation.popularity_model import get_popular_products
 
-
 INVOICE = "Invoice"
 STOCK_CODE = "StockCode"
 DESCRIPTION = "Description"
@@ -20,7 +19,6 @@ class RecommendationEngine:
     """
 
     def __init__(self) -> None:
-
         self.df: pd.DataFrame | None = None
 
         # StockCode -> Counter(other StockCodes)
@@ -56,6 +54,8 @@ class RecommendationEngine:
         self.df[DESCRIPTION] = (
             self.df[DESCRIPTION]
             .astype(str)
+            .str.upper()
+            .str.replace(r"\s+", " ", regex=True)
             .str.strip()
         )
 
@@ -73,22 +73,39 @@ class RecommendationEngine:
         if self.df is None:
             raise RuntimeError("Dataset not loaded.")
 
+        # Keep the first description for each StockCode
         lookup = (
-            self.df[
-                [STOCK_CODE, DESCRIPTION]
-            ]
+            self.df[[STOCK_CODE, DESCRIPTION]]
             .drop_duplicates()
+            .groupby(STOCK_CODE, as_index=False)
+            .first()
         )
 
-        self.product_lookup = (
-            lookup.set_index(STOCK_CODE)[DESCRIPTION]
-            .to_dict()
+        self.product_lookup = dict(
+            zip(
+                lookup[STOCK_CODE],
+                lookup[DESCRIPTION],
+            )
         )
 
-        self.description_lookup = {
-            description.lower(): stock
-            for stock, description in self.product_lookup.items()
-        }
+        # Every description points to its StockCode
+        self.description_lookup = {}
+
+        for _, row in (
+            self.df[[STOCK_CODE, DESCRIPTION]]
+            .drop_duplicates()
+            .iterrows()
+        ):
+            stock = str(row[STOCK_CODE]).strip()
+            desc = (
+                str(row[DESCRIPTION])
+                .upper()
+                .strip()
+            )
+
+            if desc:
+                self.description_lookup[desc] = stock
+
     def build_cooccurrence_model(self) -> None:
         """
         Build item co-occurrence matrix using Invoice as basket.
@@ -121,9 +138,7 @@ class RecommendationEngine:
         """
 
         self.load_data()
-
         self.build_product_lookup()
-
         self.build_cooccurrence_model()
 
         self.is_trained = True
@@ -145,6 +160,7 @@ class RecommendationEngine:
             self.metadata["cooccurrence_nodes"],
         )
         logger.info("=" * 60)
+
     def recommend(
         self,
         product_name: str,
@@ -164,11 +180,15 @@ class RecommendationEngine:
                 "top_n must be greater than zero."
             )
 
-        stock_code = self.description_lookup.get(
-            product_name.lower().strip()
+        normalized_name = (
+            product_name.upper()
+            .strip()
         )
 
-        # Popularity fallback
+        stock_code = self.description_lookup.get(
+            normalized_name
+        )
+
         if stock_code is None or stock_code not in self.cooccurrence:
 
             popular_products = get_popular_products(top_n)
@@ -199,7 +219,6 @@ class RecommendationEngine:
         recommendation_list = []
 
         for code, count in similar_products:
-
             recommendation_list.append(
                 {
                     "stock_code": code,
@@ -214,22 +233,20 @@ class RecommendationEngine:
         return {
             "recommendation_type": "cooccurrence",
             "requested_product": product_name,
-            "recommendation_count": len(
-                recommendation_list
-            ),
+            "recommendation_count": len(recommendation_list),
             "recommendations": recommendation_list,
         }
 
     def get_training_summary(self) -> dict:
-
         if not self.is_trained:
             raise RuntimeError(
                 "Recommendation engine is not trained."
             )
 
         return self.metadata
-if __name__ == "__main__":
 
+
+if __name__ == "__main__":
     engine = RecommendationEngine()
 
     engine.train()

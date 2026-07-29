@@ -1,20 +1,22 @@
 import logging
-import sys
+from pathlib import Path
 
-# Create logger
-logger = logging.getLogger("ecommerce_app")
+LOG_DIR = Path("logs")
+LOG_DIR.mkdir(exist_ok=True)
 
-# Prevent duplicate handlers if imported multiple times
-if not logger.handlers:
-    logger.setLevel(logging.INFO)
+LOG_FILE = LOG_DIR / "app.log"
 
-    formatter = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(message)s"
-    )
+logging.basicConfig(
+    level=logging.INFO,
+    format=(
+        "%(asctime)s | "
+        "%(levelname)s | "
+        "%(message)s"
+    ),
+    handlers=[
+        logging.FileHandler(LOG_FILE),
+        logging.StreamHandler(),
+    ],
+)
 
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setFormatter(formatter)
-
-    logger.addHandler(console_handler)
-
-logger.propagate = False
+logger = logging.getLogger("forecast_engine")

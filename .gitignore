@@ -5,3 +5,10 @@ venv/
 .env
 .idea/
 .vscode/
+
+# Logs
+logs/
+
+# ML models
+ml/models/*.joblib
+ml/models/*.pkl
